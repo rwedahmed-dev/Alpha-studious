@@ -1,3 +1,6 @@
+import java.net.URL
+import java.net.URLConnection
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -34,8 +37,7 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
 
-
-// Download redistributable Arabic font families and their OFL notices before Android resources are merged.
+// Fetch openly licensed font families and retain their OFL notices in the app assets.
 val downloadEditFontAssets by tasks.registering {
     doLast {
         val fontSources = mapOf(
@@ -51,11 +53,10 @@ val downloadEditFontAssets by tasks.registering {
         fun download(url: String, target: File) {
             if (target.exists() && target.length() > 0L) return
             target.parentFile.mkdirs()
-            val connection = java.net.URL(url).openConnection().apply {
-                connectTimeout = 20_000
-                readTimeout = 60_000
-                setRequestProperty("User-Agent", "EDIT-Android-Build")
-            }
+            val connection: URLConnection = URL(url).openConnection()
+            connection.setConnectTimeout(20_000)
+            connection.setReadTimeout(60_000)
+            connection.setRequestProperty("User-Agent", "EDIT-Android-Build")
             connection.getInputStream().use { input ->
                 target.outputStream().use { output -> input.copyTo(output) }
             }
