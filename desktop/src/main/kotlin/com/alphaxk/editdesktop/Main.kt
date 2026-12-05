@@ -19,6 +19,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.google.gson.GsonBuilder
+import com.google.gson.JsonParser
 import java.awt.*
 import java.awt.image.BufferedImage
 import java.io.File
