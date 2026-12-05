@@ -9,6 +9,8 @@ import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.MediaStore
 import android.widget.VideoView
 import androidx.activity.ComponentActivity
@@ -18,6 +20,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -51,6 +55,10 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 
 private val Backdrop = Color(0xFF090A12)
 private val Panel = Color(0xFF171827)
@@ -113,6 +121,7 @@ private fun EditApp() {
     var showProjects by remember { mutableStateOf(false) }
     var projectFiles by remember { mutableStateOf(emptyList<File>()) }
     val selected = layers.firstOrNull { it.id == selectedId }
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) runCatching {
             val dir = File(context.filesDir, "EDIT/assets").apply { mkdirs() }
@@ -223,7 +232,7 @@ private fun EditApp() {
                         showProjects = true
                     }, shape = RoundedCornerShape(13.dp)) { Text("مشاريعي") }
                 }
-                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(20.dp)).background(Color(0xFF111321)), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(20.dp)).background(Color(0xFF111321)).pointerInput(selectedId, imagePath) { detectDragGestures { change, drag -> change.consume(); updateLayer { it.copy(x = (it.x + drag.x / density).coerceIn(-500f, 500f), y = (it.y + drag.y / density).coerceIn(-500f, 500f)) } } }, contentAlignment = Alignment.Center) {
                     val currentVideo = videoUri
                     val path = imagePath
                     when {
@@ -280,6 +289,24 @@ private fun EditApp() {
                                 Text("الحجم", color = Color.LightGray, fontSize = 11.sp)
                                 Slider(selected.size, { v -> updateLayer { it.copy(size = v) } }, valueRange = 14f..82f, modifier = Modifier.weight(1f))
                                 Text(selected.size.toInt().toString(), color = Accent, fontSize = 11.sp)
+                            }
+                            Text("الموضع الأفقي", color = Color.LightGray, fontSize = 11.sp)
+                            Slider(selected.x, { v -> updateLayer { it.copy(x = v) } }, valueRange = -500f..500f)
+                            Text("الموضع الرأسي", color = Color.LightGray, fontSize = 11.sp)
+                            Slider(selected.y, { v -> updateLayer { it.copy(y = v) } }, valueRange = -500f..500f)
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OutlinedButton(onClick = { updateLayer { it.copy(x = 0f, y = 0f) } }) { Text("توسيط النص") }
+                                OutlinedButton(onClick = {
+                                    val target = if (selected.text.any { it.code in 0x0600..0x06FF }) "en" else "ar"
+                                    status = "جارٍ ترجمة النص..."
+                                    Thread {
+                                        val result = translateText(selected.text, target)
+                                        Handler(Looper.getMainLooper()).post {
+                                            if (result != null) { updateLayer { it.copy(text = result) }; status = "تمت الترجمة تلقائياً" }
+                                            else status = "تعذرت الترجمة — تحقق من الإنترنت"
+                                        }
+                                    }.start()
+                                }) { Text("ترجمة تلقائية") }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                                 swatches.forEach { c -> Surface(onClick = { updateLayer { it.copy(color = c.toArgb()) } }, modifier = Modifier.size(25.dp), shape = RoundedCornerShape(50), color = c, border = BorderStroke(if (selected.color == c.toArgb()) 3.dp else 1.dp, if (selected.color == c.toArgb()) Accent else Color.Gray)) {} }
