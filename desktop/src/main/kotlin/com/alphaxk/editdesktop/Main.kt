@@ -309,7 +309,7 @@ private fun translateText(value: String, target: String): String? = runCatching 
     connection.setRequestProperty("User-Agent", "EDIT-Studio/1.0")
     try {
         val body = connection.inputStream.bufferedReader().use { it.readText() }
-        Regex("""\[\[\["(.*?)"""").findAll(body).joinToString("") { it.groupValues[1] }
+        Regex("\\\\[\\\\[\\\\[\\\"(.*?)\\\"").findAll(body).joinToString("") { it.groupValues[1] }
             .replace("\\n", "\n").replace("\\\"", "\"")
             .takeIf { it.isNotBlank() }
     } finally { connection.disconnect() }
