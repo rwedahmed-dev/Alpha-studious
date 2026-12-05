@@ -184,19 +184,15 @@ private fun Studio() {
                 layers.add(TextLayer(id, "Text ${layers.size+1}", "Your design starts here"))
                 selected = id; refresh()
             }
-            SideAction("Aa  Install Font (.ttf/.otf)") {
-                val f = chooseFile("ttf", "otf")
-                if (f != null) status = installFont(f)?.let { "Font installed for this session: $it" } ?: "Font could not be loaded"
-            }
             Spacer(Modifier.weight(1f))
             SideAction("حفظ المشروع", ::saveProject)
             Button(onClick = ::export, modifier = Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = purple), shape = RoundedCornerShape(12.dp)) { Text("تصدير PNG", color = UiColor.Black, fontWeight = FontWeight.Bold) }
-            Text("Independent editor • EDIT", color = UiColor.Gray, fontSize = 10.sp)
+            Text("محرر EDIT المستقل", color = UiColor.Gray, fontSize = 10.sp)
         }
 
         Column(Modifier.weight(1f).fillMaxHeight().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column { Text("مساحة العمل", fontSize = 24.sp, fontWeight = FontWeight.Bold); Text(imageFile?.name ?: "No image selected", color = UiColor.LightGray, fontSize = 12.sp) }
+                Column { Text("مساحة العمل", fontSize = 24.sp, fontWeight = FontWeight.Bold); Text(imageFile?.name ?: "لم يتم اختيار صورة", color = UiColor.LightGray, fontSize = 12.sp) }
                 Text("نسخة الكمبيوتر", color = pink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
             Box(Modifier.weight(1f).fillMaxWidth().background(UiColor(0xFF10111B), RoundedCornerShape(18.dp)).padding(16.dp)
@@ -214,8 +210,8 @@ private fun Studio() {
                 if (img == null) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("✦", color = purple, fontSize = 56.sp)
-                        Text("Create something worth looking at", color = UiColor.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                        Text("Import a photo, add layers, style your text, and export.", color = UiColor.LightGray, fontSize = 13.sp)
+                        Text("ابدأ تصميمك الإبداعي", color = UiColor.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        Text("افتح صورة وأضف طبقات النص واختر الخط والتأثير ثم صدّر التصميم", color = UiColor.LightGray, fontSize = 13.sp)
                     }
                 } else {
                     key(previewTick, img) {
@@ -225,7 +221,7 @@ private fun Studio() {
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Brightness", color = UiColor.LightGray, fontSize = 12.sp)
+                Text("السطوع", color = UiColor.LightGray, fontSize = 12.sp)
                 Slider(value = brightness, onValueChange = { brightness = it; refresh() }, valueRange = .5f..1.5f, modifier = Modifier.width(240.dp))
                 Text("${(brightness*100).toInt()}%", color = purple, fontSize = 12.sp)
                 Spacer(Modifier.weight(1f))
