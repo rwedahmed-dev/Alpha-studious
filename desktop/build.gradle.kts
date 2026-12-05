@@ -32,3 +32,31 @@ compose.desktop {
         }
     }
 }
+
+val fetchOpenFonts by tasks.registering {
+    val fontDir = layout.projectDirectory.dir("src/main/resources/fonts")
+    outputs.dir(fontDir)
+    doLast {
+        val fonts = mapOf(
+            "alexandria.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/alexandria/Alexandria%5Bwght%5D.ttf",
+            "beiruti.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/beiruti/Beiruti%5Bwght%5D.ttf",
+            "kufam.ttf" to "https://raw.githubusercontent.com/google/fonts/main/ofl/kufam/Kufam%5Bwght%5D.ttf"
+        )
+        val licenses = mapOf(
+            "Alexandria-OFL.txt" to "https://raw.githubusercontent.com/google/fonts/main/ofl/alexandria/OFL.txt",
+            "Beiruti-OFL.txt" to "https://raw.githubusercontent.com/google/fonts/main/ofl/beiruti/OFL.txt",
+            "Kufam-OFL.txt" to "https://raw.githubusercontent.com/google/fonts/main/ofl/kufam/OFL.txt"
+        )
+        val root = fontDir.asFile
+        root.mkdirs()
+        (fonts + licenses).forEach { (name, url) ->
+            val target = if (name.endsWith(".ttf")) File(root, name) else File(root.parentFile, "licenses/$name")
+            if (!target.exists() || target.length() == 0L) {
+                target.parentFile.mkdirs()
+                URL(url).openStream().use { input -> target.outputStream().use { input.copyTo(it) } }
+            }
+            check(target.length() > 0L) { "Empty font asset: $name" }
+        }
+    }
+}
+tasks.named("processResources").configure { dependsOn(fetchOpenFonts) }
