@@ -15,19 +15,29 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -35,10 +45,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.text.TextStyle
+import com.google.gson.GsonBuilder
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -49,7 +57,7 @@ private val Accent = Color(0xFFB56CFF)
 private val Accent2 = Color(0xFFFF4FA3)
 
 private data class FontChoice(val title: String, val family: FontFamily, val nativeName: String, val bold: Boolean = false)
-private val builtInFonts = listOf(
+private val fontChoices = listOf(
     FontChoice("عربي واضح", FontFamily.SansSerif, "sans-serif"),
     FontChoice("عريض", FontFamily.SansSerif, "sans-serif", true),
     FontChoice("نسخ", FontFamily.Serif, "serif"),
@@ -58,12 +66,27 @@ private val builtInFonts = listOf(
     FontChoice("ناعم", FontFamily.SansSerif, "sans-serif-light"),
     FontChoice("مكثف", FontFamily.SansSerif, "sans-serif-condensed"),
     FontChoice("أحادي", FontFamily.Monospace, "monospace"),
-    FontChoice("يدوي", FontFamily.Cursive, "cursive"),
     FontChoice("Alexandria", FontFamily(Font(R.font.alexandria)), "fonts/alexandria.ttf"),
     FontChoice("Beiruti", FontFamily(Font(R.font.beiruti)), "fonts/beiruti.ttf"),
     FontChoice("Kufam", FontFamily(Font(R.font.kufam)), "fonts/kufam.ttf")
 )
 private val swatches = listOf(Color.White, Color(0xFFFFD166), Color(0xFFFF4F87), Color(0xFF8B75FF), Color(0xFF51D6FF), Color(0xFF5DE0A5), Color.Black)
+private val effects = listOf("None", "Glow", "Neon", "3D", "Shadow", "Outline")
+
+private data class EditLayer(
+    val id: Long,
+    val name: String,
+    val text: String = "اكتب النص هنا",
+    val size: Float = 34f,
+    val color: Int = android.graphics.Color.WHITE,
+    val fontName: String = "sans-serif",
+    val bold: Boolean = false,
+    val effect: String = "None",
+    val x: Float = 0f,
+    val y: Float = 0f,
+    val visible: Boolean = true
+)
+private data class EditProject(val version: Int = 1, val imagePath: String, val layers: List<EditLayer>, val brightness: Float = 1f)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -78,191 +101,233 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun EditApp() {
     val context = LocalContext.current
-    var imageUri by remember { mutableStateOf<Uri?>(null) }
+    var imagePath by remember { mutableStateOf<String?>(null) }
     var videoUri by remember { mutableStateOf<Uri?>(null) }
-    var overlay by remember { mutableStateOf("اكتب حاجتك هنا") }
-    var selectedFont by remember { mutableStateOf(builtInFonts[0]) }
-    var textColor by remember { mutableStateOf(Color.White) }
-    var textSize by remember { mutableFloatStateOf(34f) }
-    var bold by remember { mutableStateOf(false) }
-    var shadow by remember { mutableStateOf(true) }
-    var activeTab by remember { mutableStateOf("نص") }
+    val layers = remember { mutableStateListOf<EditLayer>() }
+    var selectedId by remember { mutableStateOf<Long?>(null) }
+    var brightness by remember { mutableFloatStateOf(1f) }
     var status by remember { mutableStateOf("جاهز للتصميم") }
+    var activeTab by remember { mutableStateOf("نص") }
     var showFonts by remember { mutableStateOf(false) }
-
+    var showProjects by remember { mutableStateOf(false) }
+    var projectFiles by remember { mutableStateOf(emptyList<File>()) }
+    val selected = layers.firstOrNull { it.id == selectedId }
     val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) { imageUri = uri; videoUri = null; status = "تم فتح الصورة" }
+        if (uri != null) runCatching {
+            val dir = File(context.filesDir, "EDIT/assets").apply { mkdirs() }
+            val target = File(dir, "image_${System.currentTimeMillis()}.source")
+            context.contentResolver.openInputStream(uri)?.use { input -> target.outputStream().use { input.copyTo(it) } }
+                ?: error("تعذر قراءة الصورة")
+            imagePath = target.absolutePath
+            videoUri = null
+            status = "تم فتح الصورة"
+        }.onFailure { status = "تعذر فتح الصورة: ${it.message}" }
     }
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) { videoUri = uri; imageUri = null; status = "تم فتح الفيديو / الحركة" }
+        if (uri != null) { videoUri = uri; imagePath = null; status = "تم فتح الفيديو للمعاينة" }
     }
 
-    MaterialTheme(colorScheme = darkColorScheme(
-        background = Backdrop, surface = Panel, primary = Accent,
-        secondary = Accent2, onBackground = Color.White, onSurface = Color.White
-    )) {
+    fun updateLayer(transform: (EditLayer) -> EditLayer) {
+        val index = layers.indexOfFirst { it.id == selectedId }
+        if (index >= 0) layers[index] = transform(layers[index])
+    }
+    fun saveProject() {
+        val path = imagePath ?: run { status = "افتح صورة أولاً"; return }
+        runCatching {
+            val dir = File(context.filesDir, "EDIT/projects").apply { mkdirs() }
+            val file = File(dir, "Project_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.editproject")
+            file.writeText(GsonBuilder().setPrettyPrinting().create().toJson(EditProject(imagePath = path, layers = layers.toList(), brightness = brightness)))
+            status = "تم حفظ المشروع"
+        }.onFailure { status = "فشل حفظ المشروع: ${it.message}" }
+    }
+    fun loadProject(file: File) {
+        runCatching {
+            val project = GsonBuilder().create().fromJson(file.readText(), EditProject::class.java)
+            require(File(project.imagePath).exists()) { "ملف الصورة الأصلي غير موجود" }
+            imagePath = project.imagePath
+            layers.clear(); layers.addAll(project.layers ?: emptyList())
+            selectedId = layers.firstOrNull()?.id
+            brightness = project.brightness
+            videoUri = null
+            status = "تم فتح المشروع"
+        }.onFailure { status = "تعذر فتح المشروع: ${it.message}" }
+    }
+    fun export() {
+        val path = imagePath ?: run { status = "افتح صورة أولاً للتصدير"; return }
+        val result = exportImage(context, File(path), layers.toList(), brightness)
+        status = result
+    }
+
+    MaterialTheme(colorScheme = darkColorScheme(background = Backdrop, surface = Panel, primary = Accent, secondary = Accent2)) {
         Scaffold(
             containerColor = Backdrop,
             topBar = {
                 TopAppBar(
-                    title = {
-                        Column {
-                            Text("EDIT", fontWeight = FontWeight.Black, letterSpacing = 3.sp)
-                            Text("PHOTO & MOTION STUDIO", fontSize = 9.sp, color = Accent, letterSpacing = 2.sp)
-                        }
-                    },
+                    title = { Column { Text("EDIT", fontWeight = FontWeight.Black, letterSpacing = 3.sp); Text("PHOTO & MOTION STUDIO", fontSize = 9.sp, color = Accent, letterSpacing = 2.sp) } },
                     actions = {
-                        TextButton(onClick = {
-                            val uri = imageUri
-                            if (uri == null) status = "افتح صورة أولاً لحفظ التصميم"
-                            else {
-                                val result = exportImage(context, uri, overlay, textColor, textSize, selectedFont.nativeName, bold || selectedFont.bold, shadow)
-                                status = result
-                            }
-                        }) { Text("حفظ الصورة", color = Accent, fontWeight = FontWeight.Bold) }
+                        TextButton(onClick = ::saveProject) { Text("حفظ مشروع", color = Accent) }
+                        TextButton(onClick = ::export) { Text("تصدير", color = Accent2, fontWeight = FontWeight.Bold) }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = Backdrop, titleContentColor = Color.White)
                 )
             },
             bottomBar = {
                 NavigationBar(containerColor = Panel, contentColor = Color.White) {
-                    listOf("نص", "خطوط", "تأثيرات", "حركة").forEach { tab ->
+                    listOf("نص", "طبقات", "خطوط", "تأثيرات", "حركة").forEach { tab ->
                         NavigationBarItem(
                             selected = activeTab == tab,
                             onClick = { activeTab = tab; if (tab == "خطوط") showFonts = true },
-                            icon = { Text(when(tab) { "نص" -> "T"; "خطوط" -> "Aa"; "تأثيرات" -> "✦"; else -> "▶" }, fontWeight = FontWeight.Bold) },
-                            label = { Text(tab, fontSize = 10.sp) },
+                            icon = { Text(when(tab) { "نص" -> "T"; "طبقات" -> "▱"; "خطوط" -> "Aa"; "تأثيرات" -> "✦"; else -> "▶" }, fontWeight = FontWeight.Bold) },
+                            label = { Text(tab, fontSize = 9.sp) },
                             colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, selectedTextColor = Accent, indicatorColor = Color(0xFF332244))
                         )
                     }
                 }
             }
         ) { padding ->
-            Column(
-                Modifier.fillMaxSize().padding(padding).padding(horizontal = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+            Column(Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { imagePicker.launch("image/*") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("＋ صورة") }
-                    OutlinedButton(onClick = { videoPicker.launch("video/*") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp)) { Text("▶ Live / فيديو") }
+                    Button(onClick = { imagePicker.launch("image/*") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) { Text("＋ صورة") }
+                    OutlinedButton(onClick = { videoPicker.launch("video/*") }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) { Text("▶ فيديو / Live") }
+                    OutlinedButton(onClick = {
+                        projectFiles = File(context.filesDir, "EDIT/projects").listFiles()?.filter { it.extension == "editproject" }?.sortedByDescending { it.lastModified() } ?: emptyList()
+                        showProjects = true
+                    }, shape = RoundedCornerShape(13.dp)) { Text("مشاريعي") }
                 }
-
-                Box(
-                    Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(22.dp)).background(Color(0xFF111321)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val currentImage = imageUri
+                Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(20.dp)).background(Color(0xFF111321)), contentAlignment = Alignment.Center) {
                     val currentVideo = videoUri
+                    val path = imagePath
                     when {
-                        currentVideo != null -> {
-                            AndroidView(
-                                modifier = Modifier.fillMaxSize(),
-                                factory = { ctx -> VideoView(ctx).apply {
-                                    setVideoURI(currentVideo)
-                                    setOnPreparedListener { player -> player.isLooping = true; start() }
-                                } },
-                                update = { view -> if (view.tag != currentVideo) { view.tag = currentVideo; view.setVideoURI(currentVideo); view.setOnPreparedListener { it.isLooping = true; view.start() } } }
-                            )
-                        }
-                        currentImage != null -> {
-                            val bitmap = remember(currentImage) {
-                                runCatching { context.contentResolver.openInputStream(currentImage)?.use { BitmapFactory.decodeStream(it) } }.getOrNull()
-                            }
-                            if (bitmap != null) Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                            else EmptyCanvas()
+                        currentVideo != null -> AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { ctx -> VideoView(ctx).apply { setVideoURI(currentVideo); setOnPreparedListener { it.isLooping = true; start() } } },
+                            update = { view -> if (view.tag != currentVideo) { view.tag = currentVideo; view.setVideoURI(currentVideo); view.setOnPreparedListener { it.isLooping = true; view.start() } } }
+                        )
+                        path != null -> {
+                            val bitmap = remember(path) { runCatching { BitmapFactory.decodeFile(path) }.getOrNull() }
+                            if (bitmap != null) {
+                                Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                                layers.filter { it.visible }.forEach { layer ->
+                                    val font = fontChoices.firstOrNull { it.nativeName == layer.fontName }?.family ?: FontFamily.SansSerif
+                                    Text(
+                                        layer.text,
+                                        modifier = Modifier.align(Alignment.Center).offset(x = layer.x.dp, y = layer.y.dp).padding(8.dp),
+                                        color = Color(layer.color),
+                                        fontSize = layer.size.sp,
+                                        fontFamily = font,
+                                        fontWeight = if (layer.bold) FontWeight.Bold else FontWeight.Normal,
+                                        textAlign = TextAlign.Center,
+                                        style = TextStyle(shadow = when(layer.effect) {
+                                            "Glow", "Neon" -> Shadow(Color(layer.color).copy(alpha = .85f), Offset(0f, 0f), 18f)
+                                            "3D" -> Shadow(Color.Black, Offset(5f, 5f), 0f)
+                                            "Shadow" -> Shadow(Color.Black.copy(alpha = .9f), Offset(3f, 4f), 8f)
+                                            "Outline" -> Shadow(Color.Black, Offset(1f, 1f), 2f)
+                                            else -> null
+                                        })
+                                    )
+                                }
+                            } else EmptyCanvas()
                         }
                         else -> EmptyCanvas()
                     }
-                    if (overlay.isNotBlank()) {
-                        Text(
-                            overlay,
-                            modifier = Modifier.align(Alignment.Center).padding(20.dp),
-                            color = textColor,
-                            fontSize = textSize.sp,
-                            fontFamily = selectedFont.family,
-                            fontWeight = if (bold || selectedFont.bold) FontWeight.Bold else FontWeight.Normal,
-                            textAlign = TextAlign.Center,
-                            style = TextStyle(shadow = if (shadow) androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = .8f), androidx.compose.ui.geometry.Offset(2f, 3f), 8f) else null)
-                        )
-                    }
-                    Surface(Modifier.align(Alignment.TopStart).padding(10.dp), color = Color(0xAA111321), shape = RoundedCornerShape(8.dp)) {
-                        Text(if (currentVideo != null) "● LIVE PREVIEW" else "EDIT CANVAS", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Surface(Modifier.align(Alignment.TopStart).padding(9.dp), color = Color(0xAA111321), shape = RoundedCornerShape(8.dp)) {
+                        Text(if (currentVideo != null) "● LIVE PREVIEW" else "EDIT CANVAS", Modifier.padding(horizontal = 9.dp, vertical = 5.dp), color = Accent, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                 }
 
                 when (activeTab) {
                     "نص" -> {
-                        OutlinedTextField(
-                            value = overlay, onValueChange = { overlay = it },
-                            modifier = Modifier.fillMaxWidth(), label = { Text("النص اللي هيظهر على التصميم") },
-                            minLines = 1, maxLines = 3, shape = RoundedCornerShape(14.dp)
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("حجم النص", color = Color.LightGray, fontSize = 12.sp)
-                            Slider(value = textSize, onValueChange = { textSize = it }, valueRange = 14f..76f, modifier = Modifier.weight(1f))
-                            Text(textSize.toInt().toString(), color = Accent, fontSize = 12.sp)
-                        }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            swatches.forEach { c ->
-                                Surface(
-                                    modifier = Modifier.size(28.dp),
-                                    shape = RoundedCornerShape(50),
-                                    color = c,
-                                    border = androidx.compose.foundation.BorderStroke(if (textColor == c) 3.dp else 1.dp, if (textColor == c) Accent else Color.Gray),
-                                    onClick = { textColor = c }
-                                ) {}
+                            Text("الطبقات", color = Accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                            TextButton(onClick = {
+                                val id = System.nanoTime()
+                                layers.add(EditLayer(id, "نص ${layers.size + 1}")); selectedId = id
+                            }) { Text("＋ إضافة نص") }
+                            TextButton(onClick = { selectedId?.let { id -> layers.removeAll { it.id == id }; selectedId = layers.firstOrNull()?.id } }) { Text("حذف المحدد", color = Accent2) }
+                        }
+                        if (selected != null) {
+                            OutlinedTextField(selected.text, { value -> updateLayer { it.copy(text = value) } }, modifier = Modifier.fillMaxWidth(), label = { Text("النص") }, maxLines = 2, shape = RoundedCornerShape(12.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("الحجم", color = Color.LightGray, fontSize = 11.sp)
+                                Slider(selected.size, { v -> updateLayer { it.copy(size = v) } }, valueRange = 14f..82f, modifier = Modifier.weight(1f))
+                                Text(selected.size.toInt().toString(), color = Accent, fontSize = 11.sp)
                             }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                swatches.forEach { c -> Surface(Modifier.size(25.dp), shape = RoundedCornerShape(50), color = c, border = BorderStroke(if (selected.color == c.toArgb()) 3.dp else 1.dp, if (selected.color == c.toArgb()) Accent else Color.Gray), onClick = { updateLayer { it.copy(color = c.toArgb()) } }) {} }
+                                Spacer(Modifier.weight(1f))
+                                FilterChip(selected.bold, { updateLayer { it.copy(bold = !it.bold) } }, label = { Text("عريض") })
+                            }
+                        } else Text("أضف طبقة نص للبدء", color = Color.Gray, fontSize = 12.sp)
+                    }
+                    "طبقات" -> {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("إدارة الطبقات", color = Accent, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.weight(1f))
-                            FilterChip(selected = bold, onClick = { bold = !bold }, label = { Text("عريض") })
-                            FilterChip(selected = shadow, onClick = { shadow = !shadow }, label = { Text("ظل") })
+                            TextButton(onClick = { val id = System.nanoTime(); layers.add(EditLayer(id, "نص ${layers.size + 1}")); selectedId = id }) { Text("＋ طبقة") }
+                        }
+                        LazyColumn(Modifier.heightIn(max = 210.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            items(layers, key = { it.id }) { layer ->
+                                Surface(color = if (selectedId == layer.id) Color(0xFF302142) else Panel, shape = RoundedCornerShape(10.dp), onClick = { selectedId = layer.id }) {
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Checkbox(layer.visible, { checked -> val i = layers.indexOfFirst { it.id == layer.id }; if (i >= 0) layers[i] = layer.copy(visible = checked) })
+                                        Column(Modifier.weight(1f)) { Text(layer.name, fontSize = 11.sp); Text(layer.text.take(25), color = Color.Gray, fontSize = 10.sp) }
+                                        TextButton(onClick = { layers.removeAll { it.id == layer.id }; if (selectedId == layer.id) selectedId = layers.firstOrNull()?.id }) { Text("×", color = Accent2) }
+                                    }
+                                }
+                            }
                         }
                     }
                     "تأثيرات" -> {
-                        Text("تأثيرات النص", color = Accent, fontWeight = FontWeight.Bold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            FilterChip(selected = shadow, onClick = { shadow = !shadow }, label = { Text("Shadow") })
-                            FilterChip(selected = bold, onClick = { bold = !bold }, label = { Text("Bold") })
-                            FilterChip(selected = false, onClick = { textColor = Accent2 }, label = { Text("Neon Pink") })
-                            FilterChip(selected = false, onClick = { textColor = Color(0xFF7B8CFF) }, label = { Text("Glow Blue") })
+                        Text("تأثيرات النص", color = Accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            effects.forEach { effect -> FilterChip(selected?.effect == effect, { updateLayer { it.copy(effect = effect) } }, label = { Text(effect, fontSize = 10.sp) }) }
                         }
+                        Text("Brightness", color = Color.LightGray, fontSize = 11.sp)
+                        Slider(brightness, { brightness = it }, valueRange = .5f..1.5f)
                     }
-                    "حركة" -> {
-                        Text("معاينة الصور المتحركة", color = Accent, fontWeight = FontWeight.Bold)
-                        Text("افتح فيديو أو ملف الحركة المصاحب للصورة (MOV / MP4) لمعاينته بشكل متكرر. ملفات Live Photo من iPhone قد تحتاج اختيار ملف الفيديو المصاحب يدويًا.", color = Color.LightGray, fontSize = 12.sp)
-                    }
+                    "حركة" -> Text("افتح فيديو أو ملف الحركة المصاحب للصورة لمعاينته بشكل متكرر. تصدير الفيديو ودمج Live Photo تلقائياً غير متاحين في هذه النسخة.", color = Color.LightGray, fontSize = 11.sp)
                     else -> {
-                        Text("الخطوط الجاهزة", color = Accent)
+                        Text("مكتبة الخطوط", color = Accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        TextButton(onClick = { showFonts = true }) { Text("اختيار خط") }
                     }
                 }
-                Text(status, color = Color.Gray, fontSize = 10.sp, modifier = Modifier.padding(bottom = 4.dp))
+                Text(status, color = Color.Gray, fontSize = 10.sp, modifier = Modifier.padding(bottom = 3.dp))
             }
         }
     }
 
-    if (showFonts) {
-        AlertDialog(
-            onDismissRequest = { showFonts = false },
-            containerColor = Panel,
-            title = { Text("مكتبة الخطوط الجاهزة", color = Color.White) },
-            text = {
-                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    builtInFonts.forEach { font ->
-                        Surface(
-                            color = if (selectedFont == font) Color(0xFF302142) else Color(0xFF202235),
-                            shape = RoundedCornerShape(12.dp),
-                            onClick = { selectedFont = font; showFonts = false; activeTab = "نص" }
-                        ) {
-                            Column(Modifier.fillMaxWidth().padding(12.dp)) {
-                                Text(font.title, color = Accent, fontSize = 11.sp)
-                                Text("معاينة الخط العربي English 123", color = Color.White, fontFamily = font.family, fontWeight = if (font.bold) FontWeight.Bold else FontWeight.Normal, fontSize = 20.sp)
-                            }
+    if (showFonts) AlertDialog(
+        onDismissRequest = { showFonts = false }, containerColor = Panel,
+        title = { Text("مكتبة الخطوط", color = Color.White) },
+        text = {
+            Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                fontChoices.forEach { font ->
+                    Surface(color = if (selected?.fontName == font.nativeName) Color(0xFF302142) else Color(0xFF202235), shape = RoundedCornerShape(10.dp), onClick = {
+                        updateLayer { it.copy(fontName = font.nativeName, bold = it.bold || font.bold) }; showFonts = false
+                    }) {
+                        Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                            Text(font.title, color = Accent, fontSize = 10.sp)
+                            Text("أبدع بدون حدود • EDIT Studio", color = Color.White, fontFamily = font.family, fontSize = 19.sp, fontWeight = if (font.bold) FontWeight.Bold else FontWeight.Normal)
                         }
                     }
                 }
-            },
-            confirmButton = { TextButton(onClick = { showFonts = false }) { Text("تم") } }
-        )
-    }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showFonts = false }) { Text("تم") } }
+    )
+    if (showProjects) AlertDialog(
+        onDismissRequest = { showProjects = false }, containerColor = Panel,
+        title = { Text("مشاريعي المحفوظة", color = Color.White) },
+        text = {
+            if (projectFiles.isEmpty()) Text("لا توجد مشاريع محفوظة بعد", color = Color.LightGray)
+            else LazyColumn(Modifier.heightIn(max = 350.dp)) {
+                items(projectFiles, key = { it.absolutePath }) { file ->
+                    TextButton(onClick = { loadProject(file); showProjects = false }, modifier = Modifier.fillMaxWidth()) { Text(file.name, color = Color.White) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { showProjects = false }) { Text("إغلاق") } }
+    )
 }
 
 @Composable
@@ -274,47 +339,74 @@ private fun EmptyCanvas() {
     }
 }
 
-private fun exportImage(
-    context: android.content.Context,
-    source: Uri,
-    text: String,
-    textColor: Color,
-    sizeSp: Float,
-    fontName: String,
-    bold: Boolean,
-    shadow: Boolean
-): String {
+private fun exportImage(context: android.content.Context, sourceFile: File, layers: List<EditLayer>, brightness: Float): String {
     return try {
-        val bitmap = context.contentResolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it) }
-            ?: return "تعذر قراءة الصورة"
-        val output = bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
+        val bitmap = BitmapFactory.decodeFile(sourceFile.absolutePath) ?: return "تعذر قراءة الصورة"
+        val output = bitmap.copy(Bitmap.Config.ARGB_8888, true)
         val canvas = NativeCanvas(output)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = textColor.toArgb()
-            textSize = sizeSp * (output.width / 420f).coerceAtLeast(1f)
-            typeface = runCatching {
-                if (fontName.startsWith("fonts/")) Typeface.createFromAsset(context.assets, fontName)
-                else Typeface.create(fontName, if (bold) Typeface.BOLD else Typeface.NORMAL)
-            }.getOrElse { Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL) }
-            textAlign = Paint.Align.CENTER
-            if (shadow) setShadowLayer(8f, 2f, 3f, android.graphics.Color.BLACK)
+        val scale = (output.width / 420f).coerceAtLeast(1f)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+        val visible = layers.filter { it.visible && it.text.isNotBlank() }
+        visible.forEach { layer ->
+            paint.color = layer.color
+            paint.textSize = layer.size * scale
+            paint.typeface = runCatching {
+                if (layer.fontName.startsWith("fonts/")) Typeface.createFromAsset(context.assets, layer.fontName)
+                else Typeface.create(layer.fontName, if (layer.bold) Typeface.BOLD else Typeface.NORMAL)
+            }.getOrElse { Typeface.create("sans-serif", if (layer.bold) Typeface.BOLD else Typeface.NORMAL) }
+            paint.clearShadowLayer()
+            when (layer.effect) {
+                "Glow", "Neon" -> paint.setShadowLayer(18f * scale, 0f, 0f, layer.color)
+                "Shadow" -> paint.setShadowLayer(8f * scale, 3f * scale, 4f * scale, android.graphics.Color.BLACK)
+                "3D" -> paint.setShadowLayer(0f, 5f * scale, 5f * scale, android.graphics.Color.DKGRAY)
+                "Outline" -> paint.style = Paint.Style.STROKE
+            }
+            val lines = layer.text.split("\n")
+            val lineHeight = paint.textSize * 1.25f
+            val cx = output.width / 2f
+            val cy = output.height / 2f
+            val startY = cy - (lines.size - 1) * lineHeight / 2f
+            lines.forEachIndexed { index, line ->
+                val y = startY + index * lineHeight
+                if (layer.effect == "Outline") {
+                    paint.strokeWidth = 2.5f * scale
+                    paint.color = android.graphics.Color.BLACK
+                    canvas.drawText(line, cx + layer.x * output.width, y + layer.y * output.height, paint)
+                    paint.style = Paint.Style.FILL
+                    paint.color = layer.color
+                }
+                canvas.drawText(line, cx + layer.x * output.width, y + layer.y * output.height, paint)
+                paint.style = Paint.Style.FILL
+            }
         }
-        val lines = text.split("\n")
-        val lineHeight = paint.textSize * 1.25f
-        val startY = output.height / 2f - (lines.size - 1) * lineHeight / 2f
-        lines.forEachIndexed { index, line ->
-            canvas.drawText(line, output.width / 2f, startY + index * lineHeight, paint)
+        if (brightness != 1f) {
+            val factor = brightness.coerceIn(.5f, 1.5f)
+            val colorMatrix = android.graphics.ColorMatrix().apply { setScale(factor, factor, factor, 1f) }
+            val filter = android.graphics.ColorMatrixColorFilter(colorMatrix)
+            val adjusted = Bitmap.createBitmap(output.width, output.height, Bitmap.Config.ARGB_8888)
+            NativeCanvas(adjusted).drawBitmap(output, 0f, 0f, Paint().apply { colorFilter = filter })
+            output.recycle()
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, "EDIT_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.png")
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/EDIT")
+            }
+            val target = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return "تعذر إنشاء ملف الحفظ"
+            context.contentResolver.openOutputStream(target)?.use { adjusted.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            adjusted.recycle()
+        } else {
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, "EDIT_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.png")
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/EDIT")
+            }
+            val target = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return "تعذر إنشاء ملف الحفظ"
+            context.contentResolver.openOutputStream(target)?.use { output.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
-        val values = ContentValues().apply {
-            put(MediaStore.Images.Media.DISPLAY_NAME, "EDIT_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.png")
-            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-            if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/EDIT")
-        }
-        val target = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-            ?: return "تعذر إنشاء ملف الحفظ"
-        context.contentResolver.openOutputStream(target)?.use { output.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
-        "تم حفظ التصميم في Pictures/EDIT"
+        bitmap.recycle()
+        output.recycle()
+        "تم تصدير التصميم إلى Pictures/EDIT"
     } catch (error: Exception) {
-        "فشل الحفظ: ${error.message ?: "خطأ غير معروف"}"
+        "فشل التصدير: ${error.message ?: "خطأ غير معروف"}"
     }
 }
