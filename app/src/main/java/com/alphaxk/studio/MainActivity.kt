@@ -386,6 +386,26 @@ private fun EditApp() {
     )
 }
 
+
+private fun translateText(value: String, target: String): String? = runCatching {
+    val query = URLEncoder.encode(value, StandardCharsets.UTF_8.name())
+    val url = URL("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=" + target + "&dt=t&q=" + query)
+    val connection = url.openConnection() as HttpURLConnection
+    connection.connectTimeout = 8000
+    connection.readTimeout = 12000
+    connection.setRequestProperty("User-Agent", "EDIT-Android/1.0")
+    try {
+        val response = connection.inputStream.bufferedReader().use { it.readText() }
+        val segments = JSONArray(response).getJSONArray(0)
+        buildString {
+            for (i in 0 until segments.length()) {
+                val segment = segments.optJSONArray(i)
+                if (segment != null && !segment.isNull(0)) append(segment.optString(0))
+            }
+        }.takeIf { it.isNotBlank() }
+    } finally { connection.disconnect() }
+}.getOrNull()
+
 @Composable
 private fun EmptyCanvas() {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
