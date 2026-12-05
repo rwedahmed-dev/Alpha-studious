@@ -19,12 +19,12 @@ compose.desktop {
         mainClass = "com.alphaxk.editdesktop.MainKt"
         nativeDistributions {
             targetFormats(org.jetbrains.compose.desktop.application.dsl.TargetFormat.Msi, org.jetbrains.compose.desktop.application.dsl.TargetFormat.Exe)
-            packageName = "EDIT Studio"
-            packageVersion = "1.0.0"
+            packageName = "Photo Pro"
+            packageVersion = "1.0.1"
             description = "Independent photo and typography editor"
-            vendor = "EDIT Studio"
+            vendor = "Photo Pro"
             windows {
-                menuGroup = "EDIT Studio"
+                menuGroup = "Photo Pro"
                 shortcut = true
                 upgradeUuid = "5c3bb3a8-2c71-4f34-9c19-8d7a45b5e901"
             }
