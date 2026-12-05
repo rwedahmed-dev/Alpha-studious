@@ -238,6 +238,19 @@ private fun Studio() {
                         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(layer.visible, { layer.visible = it; refresh() })
                             Column(Modifier.weight(1f)) { Text(layer.name, fontSize = 12.sp); Text(layer.text.take(24), color = UiColor.LightGray, fontSize = 10.sp) }
+                            TextButton(onClick = {
+                                val i = layers.indexOfFirst { it.id == layer.id }
+                                if (i > 0) { val item = layers.removeAt(i); layers.add(i - 1, item); refresh() }
+                            }) { Text("↑", color = purple) }
+                            TextButton(onClick = {
+                                val i = layers.indexOfFirst { it.id == layer.id }
+                                if (i in 0 until layers.lastIndex) { val item = layers.removeAt(i); layers.add(i + 1, item); refresh() }
+                            }) { Text("↓", color = purple) }
+                            TextButton(onClick = {
+                                val i = layers.indexOfFirst { it.id == layer.id }
+                                val copy = layer.copy(id = System.nanoTime(), name = "${layer.name} copy")
+                                layers.add((i + 1).coerceAtLeast(0), copy); selected = copy.id; refresh()
+                            }) { Text("⧉", color = purple) }
                             TextButton(onClick = { layers.remove(layer); if (selected == layer.id) selected = null; refresh() }) { Text("×", color = pink) }
                         }
                     }
