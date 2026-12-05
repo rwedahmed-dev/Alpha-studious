@@ -310,9 +310,11 @@ private fun translateText(value: String, target: String): String? = runCatching 
     connection.setRequestProperty("User-Agent", "EDIT-Studio/1.0")
     try {
         val body = connection.inputStream.bufferedReader().use { it.readText() }
-        Regex("\\[\\[\\[\"(.*?)\"").findAll(body).joinToString("") { it.groupValues[1] }
-            .replace("\\n", "\n").replace("\\\"", "\"")
-            .takeIf { it.isNotBlank() }
+        val segments = JsonParser.parseString(body).asJsonArray.get(0).asJsonArray
+        segments.joinToString("") { segment ->
+            val parts = segment.asJsonArray
+            if (parts.size() > 0 && !parts.get(0).isJsonNull) parts.get(0).asString else ""
+        }.takeIf { it.isNotBlank() }
     } finally { connection.disconnect() }
 }.getOrNull()
 
