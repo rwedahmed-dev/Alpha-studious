@@ -4,7 +4,6 @@ plugins {
     id("org.jetbrains.kotlin.jvm")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.compose")
-    application
 }
 
 kotlin { jvmToolchain(17) }
@@ -14,8 +13,6 @@ dependencies {
     implementation("org.jetbrains.compose.material3:material3:1.7.3")
     implementation("com.google.code.gson:gson:2.11.0")
 }
-
-application { mainClass.set("com.alphaxk.editdesktop.MainKt") }
 
 compose.desktop {
     application {
