@@ -327,6 +327,19 @@ private fun EditApp() {
                                     Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Checkbox(layer.visible, { checked -> val i = layers.indexOfFirst { it.id == layer.id }; if (i >= 0) layers[i] = layer.copy(visible = checked) })
                                         Column(Modifier.weight(1f)) { Text(layer.name, fontSize = 11.sp); Text(layer.text.take(25), color = Color.Gray, fontSize = 10.sp) }
+                                        TextButton(onClick = {
+                                            val index = layers.indexOfFirst { it.id == layer.id }
+                                            if (index > 0) { val item = layers.removeAt(index); layers.add(index - 1, item) }
+                                        }) { Text("↑", color = Accent) }
+                                        TextButton(onClick = {
+                                            val index = layers.indexOfFirst { it.id == layer.id }
+                                            if (index in 0 until layers.lastIndex) { val item = layers.removeAt(index); layers.add(index + 1, item) }
+                                        }) { Text("↓", color = Accent) }
+                                        TextButton(onClick = {
+                                            val copy = layer.copy(id = System.nanoTime(), name = "${layer.name} copy")
+                                            val index = layers.indexOfFirst { it.id == layer.id }
+                                            layers.add((index + 1).coerceAtLeast(0), copy); selectedId = copy.id
+                                        }) { Text("⧉", color = Accent) }
                                         TextButton(onClick = { layers.removeAll { it.id == layer.id }; if (selectedId == layer.id) selectedId = layers.firstOrNull()?.id }) { Text("×", color = Accent2) }
                                     }
                                 }
