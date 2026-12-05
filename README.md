@@ -1,16 +1,20 @@
-# Alpha Studio
+# EDIT — Photo & Motion Studio
 
-An independent Android creative studio prototype built with Kotlin and Jetpack Compose.
+An independent Android editor built with Kotlin and Jetpack Compose.
 
-## Features in this starter
-- Import an image from the device.
-- Add editable text overlays.
-- Import TTF/OTF font files into app-private storage.
-- Dark, mobile-first interface.
-- GitHub Actions workflow to build a debug APK.
+## Current editor features
+- Import a photo from the phone.
+- Add Arabic or English text with live preview.
+- Built-in Android font-family presets with a font preview screen.
+- Text size, color, bold and shadow controls.
+- Import and loop-preview video clips / motion-photo companion videos (MOV/MP4 when supported by Android).
+- Export the current photo composition as a PNG into Pictures/EDIT.
+
+## Live Photo note
+Apple Live Photos are usually stored as a still image plus a paired motion video. On Android, import the still image and its MOV companion separately if the phone does not expose the pair as one item. Video preview is supported; the current PNG export applies only to still images.
 
 ## Build
-Push to `main`, then open **Actions → Android Debug APK**. Download the generated `alpha-studio-debug-apk` artifact from a successful workflow run.
+Push to `feature/edit-pro-editor` or `main`, then open **Actions → EDIT Android APK** and download the `edit-debug-apk` artifact after a successful run.
 
-## Notes
-This is an independent project. It does not modify or unlock paid features in other apps. Only import fonts you have permission to use and redistribute. The current starter stores imported fonts but does not yet render them in the text preview; that is a follow-up implementation.
+## Font licensing
+The app provides font-family presets using fonts available on the Android device. It does not bundle proprietary paid fonts or unlock fonts from other apps. Additional open-license font files can be bundled in later builds.
