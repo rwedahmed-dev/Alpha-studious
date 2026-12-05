@@ -273,7 +273,7 @@ private fun exportImage(
     context: android.content.Context,
     source: Uri,
     text: String,
-    color: Color,
+    textColor: Color,
     sizeSp: Float,
     fontName: String,
     bold: Boolean,
@@ -285,7 +285,7 @@ private fun exportImage(
         val output = bitmap.copy(Bitmap.Config.ARGB_8888, true)
         val canvas = NativeCanvas(output)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = color.toArgb()
+            this.color = textColor.toArgb()
             textSize = sizeSp * (output.width / 420f).coerceAtLeast(1f)
             typeface = Typeface.create(fontName, if (bold) Typeface.BOLD else Typeface.NORMAL)
             textAlign = Paint.Align.CENTER
