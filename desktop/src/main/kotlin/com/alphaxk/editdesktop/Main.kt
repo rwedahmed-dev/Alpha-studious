@@ -169,7 +169,7 @@ private fun Studio() {
             }
             Spacer(Modifier.weight(1f))
             SideAction("Save Project", ::saveProject)
-            Button(onClick = ::export, modifier = Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = purple), shape = RoundedCornerShape(12.dp)) { Text("Export PNG", color = Color.Black, fontWeight = FontWeight.Bold) }
+            Button(onClick = ::export, modifier = Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = purple), shape = RoundedCornerShape(12.dp)) { Text("Export PNG", color = UiColor.Black, fontWeight = FontWeight.Bold) }
             Text("Independent editor • EDIT", color = UiColor.Gray, fontSize = 10.sp)
         }
 
@@ -183,7 +183,7 @@ private fun Studio() {
                 if (img == null) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("✦", color = purple, fontSize = 56.sp)
-                        Text("Create something worth looking at", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Create something worth looking at", color = UiColor.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                         Text("Import a photo, add layers, style your text, and export.", color = UiColor.LightGray, fontSize = 13.sp)
                     }
                 } else {
@@ -253,6 +253,6 @@ private fun Studio() {
 @Composable
 private fun SideAction(label: String, action: () -> Unit) {
     OutlinedButton(onClick = action, modifier = Modifier.fillMaxWidth().height(44.dp), shape = RoundedCornerShape(11.dp)) {
-        Text(label, fontSize = 12.sp, color = Color.White)
+        Text(label, fontSize = 12.sp, color = UiColor.White)
     }
 }
