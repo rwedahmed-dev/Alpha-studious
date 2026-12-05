@@ -1,4 +1,4 @@
-name: EDIT Cross-platform builds
+name: Photo Pro Cross-platform builds
 on:
   push:
     branches: [ "feature/edit-studio-cross-platform" ]
@@ -24,7 +24,7 @@ jobs:
         run: gradle :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: EDIT-Android-debug
+          name: Photo-Pro-Android
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
@@ -46,6 +46,6 @@ jobs:
         run: gradle :desktop:packageMsi
       - uses: actions/upload-artifact@v4
         with:
-          name: EDIT-Windows-installer
+          name: Photo-Pro-Windows
           path: desktop/build/compose/binaries/main/msi/*.msi
           if-no-files-found: error
