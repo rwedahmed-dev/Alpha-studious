@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -57,7 +58,10 @@ private val builtInFonts = listOf(
     FontChoice("ناعم", FontFamily.SansSerif, "sans-serif-light"),
     FontChoice("مكثف", FontFamily.SansSerif, "sans-serif-condensed"),
     FontChoice("أحادي", FontFamily.Monospace, "monospace"),
-    FontChoice("يدوي", FontFamily.Cursive, "cursive")
+    FontChoice("يدوي", FontFamily.Cursive, "cursive"),
+    FontChoice("Alexandria", FontFamily(Font(R.font.alexandria)), "fonts/alexandria.ttf"),
+    FontChoice("Beiruti", FontFamily(Font(R.font.beiruti)), "fonts/beiruti.ttf"),
+    FontChoice("Kufam", FontFamily(Font(R.font.kufam)), "fonts/kufam.ttf")
 )
 private val swatches = listOf(Color.White, Color(0xFFFFD166), Color(0xFFFF4F87), Color(0xFF8B75FF), Color(0xFF51D6FF), Color(0xFF5DE0A5), Color.Black)
 
@@ -283,12 +287,15 @@ private fun exportImage(
     return try {
         val bitmap = context.contentResolver.openInputStream(source)?.use { BitmapFactory.decodeStream(it) }
             ?: return "تعذر قراءة الصورة"
-        val output = bitmap.copy(Bitmap.Config.ARGB_8888, true)
+        val output = bitmap.copy(android.graphics.Bitmap.Config.ARGB_8888, true)
         val canvas = NativeCanvas(output)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             this.color = textColor.toArgb()
             textSize = sizeSp * (output.width / 420f).coerceAtLeast(1f)
-            typeface = Typeface.create(fontName, if (bold) Typeface.BOLD else Typeface.NORMAL)
+            typeface = runCatching {
+                if (fontName.startsWith("fonts/")) Typeface.createFromAsset(context.assets, fontName)
+                else Typeface.create(fontName, if (bold) Typeface.BOLD else Typeface.NORMAL)
+            }.getOrElse { Typeface.create("sans-serif", if (bold) Typeface.BOLD else Typeface.NORMAL) }
             textAlign = Paint.Align.CENTER
             if (shadow) setShadowLayer(8f, 2f, 3f, android.graphics.Color.BLACK)
         }
@@ -305,7 +312,7 @@ private fun exportImage(
         }
         val target = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
             ?: return "تعذر إنشاء ملف الحفظ"
-        context.contentResolver.openOutputStream(target)?.use { output.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        context.contentResolver.openOutputStream(target)?.use { output.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
         "تم حفظ التصميم في Pictures/EDIT"
     } catch (error: Exception) {
         "فشل الحفظ: ${error.message ?: "خطأ غير معروف"}"
