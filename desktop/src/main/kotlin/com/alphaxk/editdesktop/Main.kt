@@ -265,6 +265,25 @@ private fun Studio() {
                 Text("حجم النص: ${active.size.toInt()} px", color = UiColor.LightGray, fontSize = 11.sp)
                 Slider(active.size, { active.size = it; refresh() }, valueRange = 18f..180f)
                 OutlinedTextField(active.color, { active.color = it; refresh() }, label = { Text("اللون HEX") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("الموضع الأفقي", color = UiColor.LightGray, fontSize = 11.sp)
+                Slider(active.x, { active.x = it; refresh() }, valueRange = 0f..1f)
+                Text("الموضع الرأسي", color = UiColor.LightGray, fontSize = 11.sp)
+                Slider(active.y, { active.y = it; refresh() }, valueRange = 0f..1f)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(onClick = { active.x = .5f; active.y = .5f; refresh() }) { Text("توسيط") }
+                    OutlinedButton(onClick = { active.visible = !active.visible; refresh() }) { Text(if (active.visible) "إخفاء" else "إظهار") }
+                    OutlinedButton(onClick = {
+                        val target = if (active.text.any { it.code in 0x0600..0x06FF }) "en" else "ar"
+                        status = "جارٍ ترجمة النص..."
+                        Thread {
+                            val result = translateText(active.text, target)
+                            SwingUtilities.invokeLater {
+                                if (result != null) { active.text = result; refresh(); status = "تمت الترجمة تلقائياً" }
+                                else status = "تعذرت الترجمة — تحقق من اتصال الإنترنت"
+                            }
+                        }.start()
+                    }) { Text("ترجمة تلقائية") }
+                }
                 Text("تأثير النص", color = UiColor.LightGray, fontSize = 11.sp)
                 var effectMenu by remember { mutableStateOf(false) }
                 Box {
@@ -279,6 +298,22 @@ private fun Studio() {
         }
     }
 }
+
+
+private fun translateText(value: String, target: String): String? = runCatching {
+    val query = URLEncoder.encode(value, StandardCharsets.UTF_8.name())
+    val url = URL("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=" + target + "&dt=t&q=" + query)
+    val connection = url.openConnection() as HttpURLConnection
+    connection.connectTimeout = 8000
+    connection.readTimeout = 12000
+    connection.setRequestProperty("User-Agent", "EDIT-Studio/1.0")
+    try {
+        val body = connection.inputStream.bufferedReader().use { it.readText() }
+        Regex("""\[\[\["(.*?)"""").findAll(body).joinToString("") { it.groupValues[1] }
+            .replace("\\n", "\n").replace("\\\"", "\"")
+            .takeIf { it.isNotBlank() }
+    } finally { connection.disconnect() }
+}.getOrNull()
 
 @Composable
 private fun SideAction(label: String, action: () -> Unit) {
