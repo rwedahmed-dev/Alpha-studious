@@ -1,6 +1,8 @@
 package com.alphaxk.editdesktop
 
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -20,6 +22,11 @@ import com.google.gson.GsonBuilder
 import java.awt.*
 import java.awt.image.BufferedImage
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
+import javax.swing.SwingUtilities
 import javax.imageio.ImageIO
 import javax.swing.JFileChooser
 import javax.swing.filechooser.FileNameExtensionFilter
@@ -122,7 +129,7 @@ private fun Studio() {
     val layers = remember { mutableStateListOf<TextLayer>() }
     var selected by remember { mutableStateOf<Long?>(null) }
     var brightness by remember { mutableFloatStateOf(1f) }
-    var status by remember { mutableStateOf("Ready — import a photo to begin") }
+    var status by remember { mutableStateOf("جاهز — افتح صورة للبدء") }
     var previewTick by remember { mutableIntStateOf(0) }
     val active = layers.firstOrNull { it.id == selected }
 
@@ -167,11 +174,11 @@ private fun Studio() {
     Row(Modifier.fillMaxSize().background(bg)) {
         Column(Modifier.width(250.dp).fillMaxHeight().background(panel).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text("EDIT", fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = 5.sp)
-            Text("PHOTO & MOTION STUDIO", color = purple, fontSize = 10.sp, letterSpacing = 2.sp)
+            Text("استوديو الصور والخطوط", color = purple, fontSize = 10.sp)
             Divider(color = UiColor(0xFF34364B))
-            SideAction("＋  Import Photo", ::openImage)
-            SideAction("▧  Open Project", ::openProject)
-            SideAction("＋  Add Text Layer") {
+            SideAction("＋  فتح صورة", ::openImage)
+            SideAction("▧  فتح مشروع", ::openProject)
+            SideAction("＋  إضافة طبقة نص") {
                 val id = System.nanoTime()
                 layers.add(TextLayer(id, "Text ${layers.size+1}", "Your design starts here"))
                 selected = id; refresh()
@@ -181,17 +188,27 @@ private fun Studio() {
                 if (f != null) status = installFont(f)?.let { "Font installed for this session: $it" } ?: "Font could not be loaded"
             }
             Spacer(Modifier.weight(1f))
-            SideAction("Save Project", ::saveProject)
-            Button(onClick = ::export, modifier = Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = purple), shape = RoundedCornerShape(12.dp)) { Text("Export PNG", color = UiColor.Black, fontWeight = FontWeight.Bold) }
+            SideAction("حفظ المشروع", ::saveProject)
+            Button(onClick = ::export, modifier = Modifier.fillMaxWidth().height(48.dp), colors = ButtonDefaults.buttonColors(containerColor = purple), shape = RoundedCornerShape(12.dp)) { Text("تصدير PNG", color = UiColor.Black, fontWeight = FontWeight.Bold) }
             Text("Independent editor • EDIT", color = UiColor.Gray, fontSize = 10.sp)
         }
 
         Column(Modifier.weight(1f).fillMaxHeight().padding(22.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Column { Text("Workspace", fontSize = 24.sp, fontWeight = FontWeight.Bold); Text(imageFile?.name ?: "No image selected", color = UiColor.LightGray, fontSize = 12.sp) }
-                Text("DESKTOP EDITION", color = pink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Column { Text("مساحة العمل", fontSize = 24.sp, fontWeight = FontWeight.Bold); Text(imageFile?.name ?: "No image selected", color = UiColor.LightGray, fontSize = 12.sp) }
+                Text("نسخة الكمبيوتر", color = pink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
-            Box(Modifier.weight(1f).fillMaxWidth().background(UiColor(0xFF10111B), RoundedCornerShape(18.dp)).padding(16.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(1f).fillMaxWidth().background(UiColor(0xFF10111B), RoundedCornerShape(18.dp)).padding(16.dp)
+                .pointerInput(active?.id, source) {
+                    detectDragGestures { change, drag ->
+                        change.consume()
+                        active?.let {
+                            it.x = (it.x + drag.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            it.y = (it.y + drag.y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+                            refresh()
+                        }
+                    }
+                }, contentAlignment = Alignment.Center) {
                 val img = source
                 if (img == null) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -216,8 +233,8 @@ private fun Studio() {
         }
 
         Column(Modifier.width(330.dp).fillMaxHeight().background(panel).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Layers", fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Text("Select a layer to edit its properties", color = UiColor.Gray, fontSize = 11.sp)
+            Text("الطبقات", fontSize = 21.sp, fontWeight = FontWeight.Bold)
+            Text("اسحب النص داخل الصورة لتحريكه", color = UiColor.Gray, fontSize = 11.sp)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(layers) { _, layer ->
                     Surface(color = if (selected == layer.id) UiColor(0xFF342345) else UiColor(0xFF222437), shape = RoundedCornerShape(10.dp), onClick = { selected = layer.id }) {
@@ -230,25 +247,25 @@ private fun Studio() {
                 }
             }
             Divider(color = UiColor(0xFF34364B))
-            if (active == null) Text("No layer selected", color = UiColor.Gray, fontSize = 12.sp)
+            if (active == null) Text("اختر طبقة نص للتحكم بها", color = UiColor.Gray, fontSize = 12.sp)
             else {
-                Text("Layer properties", color = purple, fontWeight = FontWeight.Bold)
-                OutlinedTextField(active.name, { active.name = it; refresh() }, label = { Text("Layer name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(active.text, { active.text = it; refresh() }, label = { Text("Text") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
-                Text("Font family", color = UiColor.LightGray, fontSize = 11.sp)
+                Text("خصائص الطبقة", color = purple, fontWeight = FontWeight.Bold)
+                OutlinedTextField(active.name, { active.name = it; refresh() }, label = { Text("اسم الطبقة") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(active.text, { active.text = it; refresh() }, label = { Text("النص") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                Text("اختيار الخط الجاهز", color = UiColor.LightGray, fontSize = 11.sp)
                 var fontMenu by remember { mutableStateOf(false) }
                 Box {
                     OutlinedButton(onClick = { fontMenu = true }) { Text(active.font) }
                     DropdownMenu(fontMenu, { fontMenu = false }) {
-                        listOf("Arial", "Serif", "SansSerif", "Dialog", "Monospaced", "Alexandria", "Beiruti", "Kufam").forEach { name ->
+                        listOf("Alexandria", "Beiruti", "Kufam", "Arial", "Serif", "SansSerif", "Dialog", "Monospaced").forEach { name ->
                             DropdownMenuItem(text = { Text(name) }, onClick = { active.font = name; fontMenu = false; refresh() })
                         }
                     }
                 }
-                Text("Size: ${active.size.toInt()} px", color = UiColor.LightGray, fontSize = 11.sp)
+                Text("حجم النص: ${active.size.toInt()} px", color = UiColor.LightGray, fontSize = 11.sp)
                 Slider(active.size, { active.size = it; refresh() }, valueRange = 18f..180f)
-                OutlinedTextField(active.color, { active.color = it; refresh() }, label = { Text("Color HEX") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Text("Text effect", color = UiColor.LightGray, fontSize = 11.sp)
+                OutlinedTextField(active.color, { active.color = it; refresh() }, label = { Text("اللون HEX") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Text("تأثير النص", color = UiColor.LightGray, fontSize = 11.sp)
                 var effectMenu by remember { mutableStateOf(false) }
                 Box {
                     OutlinedButton(onClick = { effectMenu = true }) { Text(active.effect) }
