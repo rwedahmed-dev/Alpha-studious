@@ -94,11 +94,23 @@ private fun installFont(file: File): String? = runCatching {
     font.family
 }.getOrNull()
 
-fun main() = application {
+private fun loadBundledFonts() {
+    listOf("alexandria.ttf", "beiruti.ttf", "kufam.ttf").forEach { file ->
+        runCatching {
+            val stream = object {}.javaClass.getResourceAsStream("/fonts/$file") ?: return@runCatching
+            stream.use { GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(Font.createFont(Font.TRUETYPE_FONT, it)) }
+        }
+    }
+}
+
+fun main() {
+    loadBundledFonts()
+    application {
     Window(onCloseRequest = ::exitApplication, title = "EDIT Studio", state = rememberWindowState(width = 1440.dp, height = 900.dp)) {
         MaterialTheme(colorScheme = darkColorScheme(background = bg, surface = panel, primary = purple)) {
             Studio()
         }
+    }
     }
 }
 
@@ -227,7 +239,7 @@ private fun Studio() {
                 Box {
                     OutlinedButton(onClick = { fontMenu = true }) { Text(active.font) }
                     DropdownMenu(fontMenu, { fontMenu = false }) {
-                        listOf("Arial", "Serif", "SansSerif", "Dialog", "Monospaced").forEach { name ->
+                        listOf("Arial", "Serif", "SansSerif", "Dialog", "Monospaced", "Alexandria", "Beiruti", "Kufam").forEach { name ->
                             DropdownMenuItem(text = { Text(name) }, onClick = { active.font = name; fontMenu = false; refresh() })
                         }
                     }
