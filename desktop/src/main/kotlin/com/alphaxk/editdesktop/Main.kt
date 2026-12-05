@@ -10,6 +10,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.graphics.Color as UiColor
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
 import androidx.compose.ui.window.Window
@@ -190,7 +191,7 @@ private fun Studio() {
                 Column { Text("Workspace", fontSize = 24.sp, fontWeight = FontWeight.Bold); Text(imageFile?.name ?: "No image selected", color = UiColor.LightGray, fontSize = 12.sp) }
                 Text("DESKTOP EDITION", color = pink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
-            Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFF10111B), RoundedCornerShape(18.dp)).padding(16.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.weight(1f).fillMaxWidth().background(UiColor(0xFF10111B), RoundedCornerShape(18.dp)).padding(16.dp), contentAlignment = Alignment.Center) {
                 val img = source
                 if (img == null) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -201,7 +202,7 @@ private fun Studio() {
                 } else {
                     key(previewTick, img) {
                         val rendered = remember(img, previewTick) { render(img, layers.toList(), brightness) }
-                        Image(rendered.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                        Image(rendered.toComposeImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
                     }
                 }
             }
@@ -219,7 +220,7 @@ private fun Studio() {
             Text("Select a layer to edit its properties", color = UiColor.Gray, fontSize = 11.sp)
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(layers) { _, layer ->
-                    Surface(color = if (selected == layer.id) Color(0xFF342345) else Color(0xFF222437), shape = RoundedCornerShape(10.dp), onClick = { selected = layer.id }) {
+                    Surface(color = if (selected == layer.id) UiColor(0xFF342345) else UiColor(0xFF222437), shape = RoundedCornerShape(10.dp), onClick = { selected = layer.id }) {
                         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Checkbox(layer.visible, { layer.visible = it; refresh() })
                             Column(Modifier.weight(1f)) { Text(layer.name, fontSize = 12.sp); Text(layer.text.take(24), color = UiColor.LightGray, fontSize = 10.sp) }
