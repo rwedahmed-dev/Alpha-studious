@@ -282,7 +282,7 @@ private fun EditApp() {
                                 Text(selected.size.toInt().toString(), color = Accent, fontSize = 11.sp)
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                swatches.forEach { c -> Surface(Modifier.size(25.dp), shape = RoundedCornerShape(50), color = c, border = BorderStroke(if (selected.color == c.toArgb()) 3.dp else 1.dp, if (selected.color == c.toArgb()) Accent else Color.Gray), onClick = { updateLayer { it.copy(color = c.toArgb()) } }) {} }
+                                swatches.forEach { c -> Surface(onClick = { updateLayer { it.copy(color = c.toArgb()) } }, modifier = Modifier.size(25.dp), shape = RoundedCornerShape(50), color = c, border = BorderStroke(if (selected.color == c.toArgb()) 3.dp else 1.dp, if (selected.color == c.toArgb()) Accent else Color.Gray)) {} }
                                 Spacer(Modifier.weight(1f))
                                 FilterChip(selected.bold, { updateLayer { it.copy(bold = !it.bold) } }, label = { Text("عريض") })
                             }
