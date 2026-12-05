@@ -45,7 +45,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import com.google.gson.GsonBuilder
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -136,18 +137,46 @@ private fun EditApp() {
         runCatching {
             val dir = File(context.filesDir, "EDIT/projects").apply { mkdirs() }
             val file = File(dir, "Project_${SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())}.editproject")
-            file.writeText(GsonBuilder().setPrettyPrinting().create().toJson(EditProject(imagePath = path, layers = layers.toList(), brightness = brightness)))
+            val root = JSONObject().put("version", 1).put("imagePath", path).put("brightness", brightness)
+            val savedLayers = JSONArray()
+            layers.forEach { layer ->
+                savedLayers.put(JSONObject()
+                    .put("id", layer.id).put("name", layer.name).put("text", layer.text)
+                    .put("size", layer.size).put("color", layer.color).put("fontName", layer.fontName)
+                    .put("bold", layer.bold).put("effect", layer.effect).put("x", layer.x)
+                    .put("y", layer.y).put("visible", layer.visible))
+            }
+            root.put("layers", savedLayers)
+            file.writeText(root.toString(2))
             status = "تم حفظ المشروع"
         }.onFailure { status = "فشل حفظ المشروع: ${it.message}" }
     }
     fun loadProject(file: File) {
         runCatching {
-            val project = GsonBuilder().create().fromJson(file.readText(), EditProject::class.java)
-            require(File(project.imagePath).exists()) { "ملف الصورة الأصلي غير موجود" }
-            imagePath = project.imagePath
-            layers.clear(); layers.addAll(project.layers ?: emptyList())
+            val project = JSONObject(file.readText())
+            val savedImage = project.getString("imagePath")
+            require(File(savedImage).exists()) { "ملف الصورة الأصلي غير موجود" }
+            imagePath = savedImage
+            layers.clear()
+            val savedLayers = project.optJSONArray("layers") ?: JSONArray()
+            for (i in 0 until savedLayers.length()) {
+                val item = savedLayers.getJSONObject(i)
+                layers.add(EditLayer(
+                    id = item.optLong("id", System.nanoTime()),
+                    name = item.optString("name", "Text"),
+                    text = item.optString("text", ""),
+                    size = item.optDouble("size", 34.0).toFloat(),
+                    color = item.optInt("color", android.graphics.Color.WHITE),
+                    fontName = item.optString("fontName", "sans-serif"),
+                    bold = item.optBoolean("bold", false),
+                    effect = item.optString("effect", "None"),
+                    x = item.optDouble("x", 0.0).toFloat(),
+                    y = item.optDouble("y", 0.0).toFloat(),
+                    visible = item.optBoolean("visible", true)
+                ))
+            }
             selectedId = layers.firstOrNull()?.id
-            brightness = project.brightness
+            brightness = project.optDouble("brightness", 1.0).toFloat()
             videoUri = null
             status = "تم فتح المشروع"
         }.onFailure { status = "تعذر فتح المشروع: ${it.message}" }
