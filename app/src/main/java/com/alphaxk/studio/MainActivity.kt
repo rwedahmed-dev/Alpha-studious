@@ -31,7 +31,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Image as ImageIcon
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Save
@@ -206,7 +205,7 @@ private fun EditStudio() {
         ) { insets ->
             Column(Modifier.fillMaxSize().padding(insets).padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { photoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) { Icon(ImageIcon, null); Spacer(Modifier.width(6.dp)); Text("فتح صورة") }
+                    Button(onClick = { photoPicker.launch(arrayOf("image/*")) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) { Icon(Icons.Default.Image, null); Spacer(Modifier.width(6.dp)); Text("فتح صورة") }
                     OutlinedButton(onClick = { videoPicker.launch(arrayOf("video/*")) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(13.dp)) { Icon(Icons.Default.Movie, null); Spacer(Modifier.width(6.dp)); Text("معاينة فيديو") }
                 }
                 EditorCanvas(imageBitmap, videoUri, layers, selectedId, modifier = Modifier.fillMaxWidth().weight(1f), onSelect = { selectedId = it }, onDrag = { id, dx, dy ->
@@ -266,7 +265,7 @@ private fun TextControls(layer: TextLayer?, onChange: ((TextLayer) -> TextLayer)
         OutlinedTextField(value = layer.text, onValueChange = { v -> onChange { it.copy(text = v) } }, modifier = Modifier.fillMaxWidth(), label = { Text("النص") }, minLines = 1, maxLines = 3, shape = RoundedCornerShape(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) { Text("الحجم", color = Color.LightGray, fontSize = 12.sp); Slider(value = layer.size, onValueChange = { v -> onChange { it.copy(size = v) } }, valueRange = 14f..88f, modifier = Modifier.weight(1f)); Text(layer.size.toInt().toString(), color = Violet) }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Palette.forEach { color -> Surface(Modifier.size(28.dp), shape = CircleShape, color = color, border = BorderStroke(if (layer.color == color.toArgb()) 3.dp else 1.dp, if (layer.color == color.toArgb()) Violet else Color.Gray), onClick = { onChange { it.copy(color = color.toArgb()) } }) {} }
+            Palette.forEach { color -> Surface(onClick = { onChange { it.copy(color = color.toArgb()) } }, modifier = Modifier.size(28.dp), shape = CircleShape, color = color, border = BorderStroke(if (layer.color == color.toArgb()) 3.dp else 1.dp, if (layer.color == color.toArgb()) Violet else Color.Gray)) {} }
             FilterChip(selected = layer.bold, onClick = { onChange { it.copy(bold = !it.bold) } }, label = { Text("عريض") })
             FilterChip(selected = layer.shadow, onClick = { onChange { it.copy(shadow = !it.shadow) } }, label = { Text("ظل") })
             OutlinedButton(onClick = onFonts) { Text(layer.font) }
